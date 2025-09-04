@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Literal, TypeVar
 
+import httpx
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from mcp import ClientSession, StdioServerParameters, Tool as MCPTool, stdio_client
 from mcp.client.sse import sse_client
@@ -492,6 +493,7 @@ class MCPServerSse(_MCPServerWithClientSession):
         use_structured_content: bool = False,
         max_retry_attempts: int = 0,
         retry_backoff_seconds_base: float = 1.0,
+        auth: httpx.Auth | None = None,
     ):
         """Create a new MCP server based on the HTTP with SSE transport.
 
@@ -521,6 +523,9 @@ class MCPServerSse(_MCPServerWithClientSession):
                 Defaults to no retries.
             retry_backoff_seconds_base: The base delay, in seconds, for exponential
                 backoff between retries.
+            auth: An optional custom authentication handler for handling dynamic auth flows with MCP servers.
+                  Supports any valid `httpx.Auth` implementation, including httpx
+                  classes (e.g., `BasicAuth`, `DigestAuth`) or custom subclasses
         """
         super().__init__(
             cache_tools_list,
@@ -533,6 +538,7 @@ class MCPServerSse(_MCPServerWithClientSession):
 
         self.params = params
         self._name = name or f"sse: {self.params['url']}"
+        self.auth = auth
 
     def create_streams(
         self,
@@ -549,6 +555,7 @@ class MCPServerSse(_MCPServerWithClientSession):
             headers=self.params.get("headers", None),
             timeout=self.params.get("timeout", 5),
             sse_read_timeout=self.params.get("sse_read_timeout", 60 * 5),
+            auth=self.auth,
         )
 
     @property
@@ -592,6 +599,7 @@ class MCPServerStreamableHttp(_MCPServerWithClientSession):
         use_structured_content: bool = False,
         max_retry_attempts: int = 0,
         retry_backoff_seconds_base: float = 1.0,
+        auth: httpx.Auth | None = None,
     ):
         """Create a new MCP server based on the Streamable HTTP transport.
 
@@ -622,6 +630,9 @@ class MCPServerStreamableHttp(_MCPServerWithClientSession):
                 Defaults to no retries.
             retry_backoff_seconds_base: The base delay, in seconds, for exponential
                 backoff between retries.
+            auth: An optional custom authentication handler for handling dynamic auth flows with MCP servers.
+                  Supports any valid `httpx.Auth` implementation, including httpx
+                  classes (e.g., `BasicAuth`, `DigestAuth`) or custom subclasses
         """
         super().__init__(
             cache_tools_list,
@@ -634,6 +645,7 @@ class MCPServerStreamableHttp(_MCPServerWithClientSession):
 
         self.params = params
         self._name = name or f"streamable_http: {self.params['url']}"
+        self.auth = auth
 
     def create_streams(
         self,
@@ -651,6 +663,7 @@ class MCPServerStreamableHttp(_MCPServerWithClientSession):
             timeout=self.params.get("timeout", 5),
             sse_read_timeout=self.params.get("sse_read_timeout", 60 * 5),
             terminate_on_close=self.params.get("terminate_on_close", True),
+            auth=self.auth
         )
 
     @property
